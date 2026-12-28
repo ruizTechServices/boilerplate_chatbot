@@ -1,6 +1,8 @@
+import type { Turn } from "@/lib/chatSession";
 import hf from '@/lib/clients/huggingface/client'
 
 export type HuggingfaceChatOptions = {
+  history?: Turn[];
   system?: string
   maxOutputTokens?: number
 }
@@ -23,6 +25,7 @@ export async function getHuggingfaceChat(
     })
   }
   
+  messages.push(...(options?.history ?? []))
   messages.push({
     role: 'user',
     content: message

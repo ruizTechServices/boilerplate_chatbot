@@ -1,76 +1,37 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { endpoints, type Provider } from "@/lib/chatSession";
 import { allowModel } from "@/lib/models/allowModel";
 
-export type UseModelsOptions = {
-  fetchUrl?: string;
-  filter?: (id: string) => boolean;
-  fallback?: string[];
-};
+type Model = { provider: Provider; id: string; key: string };
 
-export function useModels(opts: UseModelsOptions = {}) {
-  const {
-    // When fetchUrl is omitted, we will fetch from all providers and merge
-    fetchUrl,
-    filter = allowModel,
-    fallback = ["gpt-4o", "gpt-4o-mini"].filter((id) => allowModel(id)),
-  } = opts;
-
-  const [models, setModels] = useState<string[]>([]);
-  const [loading, setLoading] = useState<boolean>(true);
-  const [error, setError] = useState<string | null>(null);
+export function useModels() {
+  const [models, setModels] = useState<Model[]>([]);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const ac = new AbortController();
+    const controller = new AbortController();
+    const providers = Object.keys(endpoints) as Provider[];
+    const requests = providers.map(async (provider) => {
+      const response = await fetch(`/api/${provider}/models`, {
+        cache: "no-store",
+        signal: controller.signal,
+      });
+      if (!response.ok) return [];
+      const { models } = await response.json();
+      if (!Array.isArray(models)) return [];
+      return [...new Set<unknown>(models)]
+        .filter((id): id is string => typeof id === "string" && !!id.trim() && allowModel(id))
+        .map((id) => ({ provider, id, key: provider + ": " + id }));
+    });
+    Promise.allSettled(requests).then((results) => {
+      if (controller.signal.aborted) return;
+      setModels(results.flatMap((result) => result.status === "fulfilled" ? result.value : []));
+      setLoading(false);
+    });
+    return () => controller.abort();
+  }, []);
 
-    (async () => {
-      try {
-        setLoading(true);
-        setError(null);
-        // Determine which URLs to hit: a single one if provided, otherwise all providers
-        const urls = fetchUrl
-          ? [fetchUrl]
-          : [
-              "/api/openai/models", 
-              "/api/anthropic/models",
-              "/api/google/models",
-              "/api/mistral/models",
-              "/api/huggingface/models",
-              "/api/xai/models"
-            ];
-
-        const results = await Promise.allSettled(
-          urls.map((u) =>
-            fetch(u, { cache: "no-store", signal: ac.signal }).then((r) =>
-              r.ok ? r.json() : { models: [] }
-            )
-          )
-        );
-
-        // Merge, dedupe, then filter
-        const collected: string[] = results
-          .map((r) => (r.status === "fulfilled" ? (r.value?.models ?? []) : []))
-          .flat()
-          .filter((v): v is string => typeof v === "string");
-
-        const unique = Array.from(new Set(collected));
-        const filtered = unique.filter((id) => filter(id));
-
-        setModels(filtered.length ? filtered : fallback);
-      } catch (e: any) {
-        // Ignore abort errors triggered by unmount/refresh
-        if (e?.name === "AbortError") return;
-        setError(e?.message ?? "Failed to load models");
-        setModels(fallback);
-      } finally {
-        setLoading(false);
-      }
-    })();
-
-    return () => ac.abort();
-  }, [fetchUrl]);
-
-  return { models, loading, error };
+  return { models, loading };
 }
-
