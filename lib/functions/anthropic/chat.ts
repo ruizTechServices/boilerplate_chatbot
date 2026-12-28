@@ -1,6 +1,8 @@
+import type { Turn } from "@/lib/chatSession";
 import client from '@/lib/clients/anthropic/client'
 
 export type AnthropicChatOptions = {
+  history?: Turn[];
   system?: string
   maxOutputTokens?: number
 }
@@ -37,6 +39,7 @@ export async function getAnthropicCompletion(
     max_tokens: typeof options?.maxOutputTokens === 'number' ? options.maxOutputTokens : 1024,
     ...(options?.system ? { system: options.system } : {}),
     messages: [
+      ...(options?.history ?? []),
       {
         role: 'user',
         content: [

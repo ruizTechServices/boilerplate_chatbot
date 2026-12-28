@@ -7,10 +7,18 @@ A Next.js-based AI chatbot application with vector search capabilities, built wi
 - **Provider clients prepared**: OpenAI, Anthropic, Mistral, Google (Gemini), xAI, and HuggingFace clients in `lib/clients/*`.
 - **Vector search helpers**: Pinecone upsert/query in `lib/functions/pinecone/*` (index `chatbot-main-3`, namespace `first-user-1`).
 - **OpenAI utilities**: Embeddings (`text-embedding-3-small`) and Responses (`gpt-4o`) in `lib/functions/openai/*`.
-- **UI**: Landing page (`app/page.tsx`) and `/basic` route with `EmbedInput` placeholder; responsive navbar components.
+- **UI**: Landing page (`app/page.tsx`) and `/basic` route with a provider-labeled model selector and chat input; responsive navbar components.
 - **Text processing**: `chunkText()` helper for splitting long text.
 - **Supabase SSR helpers**: Browser/server clients and optional middleware are present, not yet wired into routes.
 - **Tests**: Scripts in `tests/` for clients, embeddings, chunking, and Pinecone operations.
+
+## Chat behavior
+
+Each model selection starts a new in-memory ChatSession. The active provider receives the current message and up to ten previous successful exchanges (32,000 characters of history). Switching models or refreshing clears the conversation. Model discovery queries provider catalogs without sending chat text. No chat text is automatically sent for embeddings.
+
+Existing POST callers can omit `history`. When supplied, it must contain alternating user and assistant objects with string `content`, beginning with the user and ending with the assistant. Send the new prompt separately as `message`.
+
+Run offline session tests with Node 22.18+ using `node --test tests/chatSession.test.mjs`. These tests do not require provider credentials.
 
 ## Tech Stack
 

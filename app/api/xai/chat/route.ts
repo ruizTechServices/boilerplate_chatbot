@@ -1,3 +1,4 @@
+import { parseHistory } from "@/lib/chatSession";
 export const runtime = "nodejs";
 
 import { NextResponse } from "next/server";
@@ -5,8 +6,12 @@ import { getXaiCompletion } from "@/lib/functions/xai/chat";
 
 export async function POST(req: Request) {
   try {
-    const { message, model = "grok-2-latest", system, maxOutputTokens } = await req.json();
+    const { history: rawHistory, message, model = "grok-2-latest", system, maxOutputTokens } = await req.json();
 
+    const history = parseHistory(rawHistory);
+    if (!history) {
+      return NextResponse.json({ error: "Invalid conversation history" }, { status: 400 });
+    }
     if (!message || typeof message !== "string" || message.trim().length === 0) {
       return NextResponse.json({ error: "'message' must be a non-empty string" }, { status: 400 });
     }
@@ -25,6 +30,7 @@ export async function POST(req: Request) {
 
     const attemptGenerate = async (targetModel: string) => {
       return await getXaiCompletion(message, targetModel, {
+        history,
         system,
         maxOutputTokens,
       });

@@ -1,3 +1,4 @@
+import { parseHistory } from "@/lib/chatSession";
 import client from "@/lib/clients/google/client";
 import { NextResponse } from "next/server";
 
@@ -5,8 +6,12 @@ export const runtime = "nodejs";
 
 export async function POST(req: Request) {
   try {
-    const { message, model = "gemini-2.5-flash", system, maxOutputTokens } = await req.json();
+    const { history: rawHistory, message, model = "gemini-2.5-flash", system, maxOutputTokens } = await req.json();
 
+    const history = parseHistory(rawHistory);
+    if (!history) {
+      return NextResponse.json({ error: "Invalid conversation history" }, { status: 400 });
+    }
     if (!message || typeof message !== "string" || message.trim().length === 0) {
       return NextResponse.json({ error: "'message' must be a non-empty string" }, { status: 400 });
     }   
@@ -31,6 +36,10 @@ export async function POST(req: Request) {
       });
       const result = await genModel.generateContent({
         contents: [
+          ...history.map(({ role, content }) => ({
+            role: role === "assistant" ? "model" : "user",
+            parts: [{ text: content }],
+          })),
           {
             role: "user",
             parts: [{ text: message }],

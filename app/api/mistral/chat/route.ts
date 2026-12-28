@@ -1,3 +1,4 @@
+import { parseHistory } from "@/lib/chatSession";
 export const runtime = "nodejs";
 
 import { NextResponse } from "next/server";
@@ -5,8 +6,12 @@ import { chatWithMistral } from "@/lib/functions/mistral/chat";
 
 export async function POST(req: Request) {
   try {
-    const { message, model = "mistral-large-latest", system, maxOutputTokens } = await req.json();
+    const { history: rawHistory, message, model = "mistral-large-latest", system, maxOutputTokens } = await req.json();
 
+    const history = parseHistory(rawHistory);
+    if (!history) {
+      return NextResponse.json({ error: "Invalid conversation history" }, { status: 400 });
+    }
     if (!message || typeof message !== "string" || message.trim().length === 0) {
       return NextResponse.json({ error: "'message' must be a non-empty string" }, { status: 400 });
     }
@@ -19,12 +24,11 @@ export async function POST(req: Request) {
     }
 
     const attemptGenerate = async (targetModel: string) => {
-      const messages = system 
-        ? [
-            { role: "system" as const, content: system },
-            { role: "user" as const, content: message }
-          ]
-        : [{ role: "user" as const, content: message }];
+      const messages = [
+        ...(system ? [{ role: "system" as const, content: system }] : []),
+        ...history,
+        { role: "user" as const, content: message },
+      ];
 
       return await chatWithMistral(targetModel, messages, {
         maxTokens: maxOutputTokens,

@@ -1,14 +1,17 @@
+import type { Turn } from "@/lib/chatSession";
 import openai from '@/lib/clients/openai/client'
 import type { ResponseCreateParams } from 'openai/resources/responses/responses'
 
 export async function getOpenAICompletion(
   message: string,
   model = 'gpt-4o',
-  options?: { system?: string; maxOutputTokens?: number }
+  options?: { history?: Turn[]; system?: string; maxOutputTokens?: number }
 ): Promise<string> {
   const payload: ResponseCreateParams = {
     model,
-    input: message,
+    input: options?.history?.length
+      ? [...options.history, { role: 'user' as const, content: message }]
+      : message,
   }
 
   if (options?.system) {
